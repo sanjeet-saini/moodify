@@ -11,8 +11,9 @@ var discArt = document.querySelector("#disc-art")
 var play = document.querySelector(".playbtn")
 var back = document.querySelector(".backward")
 var forward = document.querySelector(".forward")
-var appBg = document.querySelector(".app-bg")
 var currentTitle = document.querySelector("#current-title")
+var currentSubtitle = document.querySelector("#current-subtitle")
+var playerFavorite = document.querySelector("#player-favorite")
 var currentTime = document.querySelector("#current-time")
 var totalTime = document.querySelector("#total-time")
 var progress = document.querySelector("#progress")
@@ -36,6 +37,10 @@ var particleCanvas = document.querySelector("#mood-particles")
 var particleCtx = particleCanvas.getContext("2d")
 var miniArt = document.querySelector("#mini-art")
 var miniTitle = document.querySelector("#mini-title")
+var miniPlay = document.querySelector("#mini-play")
+var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
+var moodColors = {}
+var loadedSong = -1
 var isPlaying = false
 var activeMood = "bhakti"
 var activeCategory = "all"
@@ -50,45 +55,88 @@ var favoriteSongs = JSON.parse(localStorage.getItem("moodsync-favorites") || "[]
 var moodProfiles = {
     chill: {
         label: "Chill / Relax",
-        emoji: "😌",
+        name: "Chill",
+        icon: "fa-mug-hot",
         words: ["chill", "relax", "calm", "peace", "soft", "slow", "tired", "rest"],
         chips: ["ambient waves", "slow particles", "soft glow"],
         insight: "AI softened the atmosphere for relaxed breathing and low-energy listening.",
     },
     sad: {
         label: "Sad / Emotional",
-        emoji: "💔",
+        name: "Sad",
+        icon: "fa-heart-crack",
         words: ["sad", "lonely", "alone", "cry", "heartbreak", "miss", "emotional", "broken", "hurt"],
         chips: ["cinematic rain", "glass blur", "slow transitions"],
         insight: "AI detected emotional language and moved into a darker cinematic space.",
     },
     romantic: {
         label: "Romantic",
-        emoji: "❤️",
+        name: "Romantic",
+        icon: "fa-heart",
         words: ["love", "romantic", "crush", "date", "heart", "dreamy", "beautiful", "couple"],
         chips: ["pink bloom", "dream particles", "soft pulse"],
         insight: "AI found romantic intent and warmed the player with soft cinematic bloom.",
     },
     gym: {
         label: "Gym / Aggressive",
-        emoji: "🔥",
+        name: "Gym",
+        icon: "fa-dumbbell",
         words: ["gym", "workout", "angry", "rage", "aggressive", "energy", "beast", "fire", "pump", "motivation", "motivational"],
         chips: ["bass pulse", "red neon", "fast visualizer"],
         insight: "AI boosted the interface for high-energy aggressive listening.",
     },
     happy: {
         label: "Happy / Party",
-        emoji: "🎉",
+        name: "Happy",
+        icon: "fa-champagne-glasses",
         words: ["happy", "party", "dance", "fun", "celebrate", "excited", "vibe", "enjoy"],
         chips: ["bright sparks", "dance energy", "party motion"],
         insight: "AI detected upbeat intent and switched to a playful party atmosphere.",
     },
     bhakti: {
         label: "Bhakti / Spiritual",
-        emoji: "🙏",
+        name: "Bhakti",
+        icon: "fa-om",
         words: ["bhakti", "spiritual", "god", "krishna", "ram", "hanuman", "temple", "prayer", "peace"],
         chips: ["golden aura", "light rays", "devotional calm"],
         insight: "Devotional songs are creating a calm spiritual aura.",
+    },
+    // These moods have no songs of their own yet, so "songsFrom" borrows a matching playlist.
+    focus: {
+        label: "Focus / Study",
+        name: "Focus",
+        icon: "fa-book-open",
+        songsFrom: "chill",
+        words: ["focus", "study", "work", "concentrate", "reading", "exam"],
+        chips: ["steady tempo", "low distraction"],
+        insight: "Calm songs that stay in the background while you work.",
+    },
+    night: {
+        label: "Late night",
+        name: "Night",
+        icon: "fa-moon",
+        songsFrom: "chill",
+        words: ["night", "midnight", "late", "drive"],
+        chips: ["slow lofi", "low light"],
+        insight: "Slow lofi songs for late hours.",
+    },
+    gaming: {
+        label: "Gaming",
+        name: "Gaming",
+        icon: "fa-gamepad",
+        songsFrom: "gym",
+        words: ["gaming", "game", "stream", "battle"],
+        chips: ["high energy", "fast visualizer"],
+        insight: "High-energy songs to keep you in the game.",
+    },
+    sleep: {
+        label: "Sleep",
+        name: "Sleep",
+        icon: "fa-bed",
+        songsFrom: "chill",
+        words: ["sleep", "sleepy", "insomnia", "bedtime"],
+        chips: ["soft songs", "slow transitions"],
+        insight: "Soft songs to help you wind down.",
     },
 }
 
@@ -146,13 +194,13 @@ let arr = [
 // Categories power the tabs and the mood collection cards.
 var categories = ["all", "Favorites", "Lofi", "Happy", "Sad", "Emotional", "Gym", "Bhakti", "Romantic"]
 var categoryMeta = {
-    Lofi: { emoji: "😌", mood: "chill", bg: "linear-gradient(145deg, #2b6cff, #8a5cff)" },
-    Happy: { emoji: "🎉", mood: "happy", bg: "linear-gradient(145deg, #ffcf33, #35f5a4)" },
-    Sad: { emoji: "💔", mood: "sad", bg: "linear-gradient(145deg, #182039, #5b6f9f)" },
-    Emotional: { emoji: "🌧️", mood: "sad", bg: "linear-gradient(145deg, #101727, #8b6cff)" },
-    Gym: { emoji: "🔥", mood: "gym", bg: "linear-gradient(145deg, #ff3b30, #ff9f0a)" },
-    Bhakti: { emoji: "🙏", mood: "bhakti", bg: "linear-gradient(145deg, #b7791f, #ffe08a)" },
-    Romantic: { emoji: "❤️", mood: "romantic", bg: "linear-gradient(145deg, #ff75ba, #9b5cff)" },
+    Lofi: { mood: "chill", icon: "fa-headphones" },
+    Happy: { mood: "happy", icon: "fa-champagne-glasses" },
+    Sad: { mood: "sad", icon: "fa-heart-crack" },
+    Emotional: { mood: "sad", icon: "fa-cloud-rain", tone: "night" },
+    Gym: { mood: "gym", icon: "fa-dumbbell" },
+    Bhakti: { mood: "bhakti", icon: "fa-om" },
+    Romantic: { mood: "romantic", icon: "fa-heart" },
 }
 
 function formatDuration(seconds) {
@@ -164,12 +212,12 @@ function formatDuration(seconds) {
 }
 
 function runGsapAnimation(target, vars) {
-    if (window.gsap) window.gsap.fromTo(target, vars.from, vars.to)
+    if (window.gsap && !reduceMotion.matches) window.gsap.fromTo(target, vars.from, vars.to)
 }
 
 function updateProgressBar(value) {
     progress.value = value
-    progress.style.setProperty("--progress", `${value}%`)
+    progress.style.setProperty("--value", `${value}%`)
 }
 
 function updateVolume(value) {
@@ -177,7 +225,7 @@ function updateVolume(value) {
 
     audio.volume = volume
     volumeSlider.value = value
-    volumeSlider.style.setProperty("--volume", `${value}%`)
+    volumeSlider.style.setProperty("--value", `${value}%`)
     localStorage.setItem("moodsync-volume", String(value))
 
     if (volume === 0) {
@@ -190,6 +238,8 @@ function updateVolume(value) {
 }
 
 function getRecommendedSongs(mood) {
+    mood = moodProfiles[mood].songsFrom || mood
+
     // Songs with matching mood tags come first; category matches are the fallback.
     return arr
         .map(function (song, index) {
@@ -218,7 +268,21 @@ function saveFavorites() {
     localStorage.setItem("moodsync-favorites", JSON.stringify(favoriteSongs))
 }
 
-function toggleFavorite(index) {
+function favoriteButton(index) {
+    var active = isFavorite(index)
+    return `<button class="favorite-btn ${active ? "active" : ""}" data-favorite-index="${index}" type="button" aria-label="Favorite ${arr[index].songName}" aria-pressed="${active}">
+        <i class="${active ? "fa-solid" : "fa-regular"} fa-heart" aria-hidden="true"></i>
+    </button>`
+}
+
+function updatePlayerFavorite() {
+    var active = isFavorite(selectedsong)
+    playerFavorite.classList.toggle("active", active)
+    playerFavorite.setAttribute("aria-pressed", active)
+    playerFavorite.innerHTML = `<i class="${active ? "fa-solid" : "fa-regular"} fa-heart" aria-hidden="true"></i>`
+}
+
+function toggleFavorite(index, list) {
     if (isFavorite(index)) {
         favoriteSongs = favoriteSongs.filter(function (songIndex) {
             return songIndex !== index
@@ -229,8 +293,12 @@ function toggleFavorite(index) {
 
     saveFavorites()
     renderSongs()
-    renderCategoryCards()
     renderMoodPanel()
+    updatePlayerFavorite()
+
+    // The list was rebuilt, so give keyboard focus back to the same heart.
+    var button = list && list.querySelector(`[data-favorite-index="${index}"]`)
+    if (button) button.focus({ preventScroll: true })
 }
 
 function matchesSearch(song) {
@@ -275,34 +343,51 @@ function detectMoodFromText(text) {
 }
 
 function updateControls() {
-    play.innerHTML = isPlaying
-        ? `<i class="fa-solid fa-circle-pause"></i>`
-        : `<i class="fa-solid fa-circle-play"></i>`
-
-    back.style.opacity = selectedsong === 0 ? 0.45 : 1
-    forward.style.opacity = selectedsong === arr.length - 1 ? 0.45 : 1
+    [play, miniPlay].forEach(function (button) {
+        button.innerHTML = `<i class="fa-solid ${isPlaying ? "fa-pause" : "fa-play"}" aria-hidden="true"></i>`
+        button.setAttribute("aria-label", isPlaying ? "Pause" : "Play")
+    })
     document.body.classList.toggle("playing", isPlaying)
 }
 
 function updateNowPlaying() {
-    // Sync one selected song everywhere: audio source, disc image, mini player, and background.
+    // Sync one selected song everywhere. Does nothing if that song is already loaded.
+    if (loadedSong === selectedsong) return
+    loadedSong = selectedsong
+
     var song = arr[selectedsong]
 
     audio.src = song.url
     discArt.src = song.img
-    appBg.style.setProperty("--poster-bg", `url(${song.img})`)
     currentTitle.textContent = song.songName
+    currentSubtitle.textContent = song.vibe
     totalTime.textContent = song.duration || "--:--"
     currentTime.textContent = "0:00"
     miniArt.src = song.img
     miniTitle.textContent = song.songName
     updateProgressBar(0)
+    updatePlayerFavorite()
+}
+
+function songRow(index, showDetails) {
+    var song = arr[index]
+    var details = showDetails
+        ? `<span class="song-tag">${song.category}</span><span class="song-time" data-duration-index="${index}">${song.duration || "--:--"}</span>`
+        : ""
+
+    return `<div class="song-row ${index === selectedsong ? "active" : ""}">
+        <button class="song-main" data-index="${index}" type="button">
+            <img src="${song.img}" alt="" width="52" height="52" loading="lazy">
+            <span class="song-text"><strong>${song.songName}</strong><small>${song.vibe}</small></span>
+            ${details}
+        </button>
+        ${favoriteButton(index)}
+    </div>`
 }
 
 function renderSongs() {
-    // Builds the all-songs library for the active category tab.
-    var clutter = ""
-    var visibleSongs = arr.map(function (song, index) {
+    // Builds the song list for the active category tab and search text.
+    var rows = arr.map(function (song, index) {
         return { song: song, index: index }
     }).filter(function (item) {
         if (activeCategory === "Favorites") return isFavorite(item.index)
@@ -310,87 +395,59 @@ function renderSongs() {
         return item.song.category === activeCategory
     }).filter(function (item) {
         return matchesSearch(item.song)
-    })
+    }).map(function (item) {
+        return songRow(item.index, true)
+    }).join("")
 
-    visibleSongs.forEach(function (item) {
-        var elem = item.song
-        var idx = item.index
-        var favoriteClass = isFavorite(idx) ? "active" : ""
-        var favoriteIcon = isFavorite(idx) ? "fa-solid" : "fa-regular"
+    var emptyText = searchQuery
+        ? "No songs match your search."
+        : activeCategory === "Favorites"
+            ? "No favorites yet. Tap the heart on a song to save it here."
+            : "No songs in this category yet."
 
-        clutter += `<div class="songcard ${idx === selectedsong ? "active" : ""}" data-index="${idx}">
-    <div class="part1">
-        <img src="${elem.img}" alt="${elem.songName}">
-        <div class="track-meta">
-            <h2>${elem.songName}</h2>
-            <p>${elem.vibe}</p>
-            <span class="category-badge">${elem.category}</span>
-        </div>
-    </div>
-    <div class="song-actions">
-        <button class="favorite-btn ${favoriteClass}" data-favorite-index="${idx}" type="button" aria-label="Toggle favorite">
-            <i class="${favoriteIcon} fa-heart"></i>
-        </button>
-        <h6 data-duration-index="${idx}">${elem.duration || "--:--"}</h6>
-    </div>
-</div>`
-    })
-
-    allsong.innerHTML = clutter || `<div class="empty-state">${searchQuery ? "No songs match your search." : "No songs in this category yet."}</div>`
+    allsong.innerHTML = rows || `<p class="empty-state">${emptyText}</p>`
 }
 
 function renderCategoryTabs() {
     categoryTabs.innerHTML = categories.map(function (category) {
-        return `<button class="${category === activeCategory ? "active" : ""}" data-category="${category}" type="button">${category}</button>`
+        var active = category === activeCategory
+        return `<button class="${active ? "active" : ""}" data-category="${category}" type="button" aria-pressed="${active}">${category === "all" ? "All" : category}</button>`
     }).join("")
+
+    // On phones the row scrolls sideways, so keep the active tab in sight.
+    var activeTab = categoryTabs.querySelector(".active")
+    categoryTabs.scrollLeft = activeTab.offsetLeft - categoryTabs.offsetLeft - 60
 }
 
 function renderCategoryCards() {
-    // Builds one collection card per mood category and lists its songs inside the card.
-    categoryCards.innerHTML = categories.filter(function (category) {
-        return category !== "all" && category !== "Favorites"
-    }).map(function (category) {
+    // One tile per category. Tapping a tile opens its songs.
+    categoryCards.innerHTML = Object.keys(categoryMeta).map(function (category) {
         var meta = categoryMeta[category]
         var songs = arr.filter(function (song) {
             return song.category === category
         })
-        var songRows = songs.map(function (song) {
-            var songIndex = arr.indexOf(song)
-            var favoriteClass = isFavorite(songIndex) ? "active" : ""
-            var favoriteIcon = isFavorite(songIndex) ? "fa-solid" : "fa-regular"
-
-            return `<button class="collection-song ${songIndex === selectedsong ? "active" : ""}" data-index="${songIndex}" type="button">
-                <img src="${song.img}" alt="${song.songName}">
-                <span>
-                    <strong>${song.songName}</strong>
-                    <small>${song.vibe}</small>
-                </span>
-                <i class="fa-solid fa-play"></i>
-                <span class="collection-favorite ${favoriteClass}" data-favorite-index="${songIndex}" role="button" aria-label="Toggle favorite">
-                    <i class="${favoriteIcon} fa-heart"></i>
-                </span>
-            </button>`
+        var covers = songs.slice(0, 3).map(function (song) {
+            return `<img src="${song.img}" alt="" width="48" height="48" loading="lazy">`
         }).join("")
 
-        return `<article class="collection-card ${category === activeCategory ? "active" : ""}" data-category="${category}" style="--card-bg: ${meta.bg}">
-            <button class="collection-head" data-category="${category}" type="button">
-                <span class="emoji">${meta.emoji}</span>
-                <span>
-                    <h4>${category}</h4>
-                    <p>${songs.length} songs in this mood</p>
-                </span>
-            </button>
-            <div class="collection-song-list">
-                ${songRows || `<div class="collection-empty">Songs coming soon</div>`}
-            </div>
-        </article>`
+        return `<button class="collection-card ${category === activeCategory ? "active" : ""}" data-category="${category}" data-tone="${meta.tone || meta.mood}" type="button">
+            <i class="fa-solid ${meta.icon}" aria-hidden="true"></i>
+            <span class="covers">${covers}</span>
+            <strong>${category}</strong>
+            <small>${songs.length} songs in this mood</small>
+        </button>`
+    }).join("")
+}
+
+function renderMoodPicker() {
+    emojiGrid.innerHTML = ["chill", "sad", "romantic", "gym", "happy", "focus", "night", "gaming", "bhakti", "sleep"].map(function (mood) {
+        return `<button type="button" data-mood="${mood}"><i class="fa-solid ${moodProfiles[mood].icon}" aria-hidden="true"></i>${moodProfiles[mood].name}</button>`
     }).join("")
 }
 
 function renderMoodPanel() {
-    // Updates the AI panel with confidence, chips, and three smart recommendations.
+    // Updates the mood playlist: label, confidence, chips, and recommended songs.
     var profile = moodProfiles[activeMood]
-    var recommended = getRecommendedSongs(activeMood)
 
     playlistTitle.textContent = profile.label
     confidenceScore.textContent = `${Math.min(98, 84 + (listeningStats[activeMood] || 0) * 2)}%`
@@ -398,29 +455,23 @@ function renderMoodPanel() {
     moodChips.innerHTML = profile.chips.map(function (chip) {
         return `<span>${chip}</span>`
     }).join("")
-    recommendations.innerHTML = recommended.slice(0, 3).map(function (item) {
-        var favoriteClass = isFavorite(item.index) ? "active" : ""
-        var favoriteIcon = isFavorite(item.index) ? "fa-solid" : "fa-regular"
-
-        return `<div class="rec-item" data-index="${item.index}">
-            <div>
-                <h4>${item.song.songName}</h4>
-                <p>${profile.emoji} ${item.song.vibe}</p>
-            </div>
-            <button class="favorite-btn ${favoriteClass}" data-favorite-index="${item.index}" type="button" aria-label="Toggle favorite">
-                <i class="${favoriteIcon} fa-heart"></i>
-            </button>
-        </div>`
+    recommendations.innerHTML = getRecommendedSongs(activeMood).slice(0, 6).map(function (item) {
+        return songRow(item.index, false)
     }).join("")
 
     emojiGrid.querySelectorAll("button").forEach(function (button) {
-        button.classList.toggle("active", button.dataset.mood === activeMood)
+        var active = button.dataset.mood === activeMood
+        button.classList.toggle("active", active)
+        button.setAttribute("aria-pressed", active)
     })
 }
 
 function refreshUI() {
     // Central repaint function after mood, category, or song changes.
+    var songChanged = loadedSong !== selectedsong
+
     document.body.dataset.mood = activeMood
+    moodColors = { accent: cssVar("--accent"), light: cssVar("--light") }
     updateNowPlaying()
     renderCategoryTabs()
     renderCategoryCards()
@@ -429,34 +480,67 @@ function refreshUI() {
     updateControls()
     buildParticles()
 
-    runGsapAnimation("#left", {
-        from: { scale: 0.92, rotate: -8, opacity: 0.65 },
-        to: { scale: 1, rotate: 0, opacity: 1, duration: 0.55, ease: "power3.out" },
+    if (songChanged) {
+        runGsapAnimation(".disc-stage", {
+            from: { scale: 0.9, opacity: 0.4 },
+            to: { scale: 1, opacity: 1, duration: 0.5, ease: "power3.out" },
+        })
+    }
+}
+
+function revealUI() {
+    // A mood change opens as a circle from the last tap; other changes repaint directly.
+    var moodChanged = document.body.dataset.mood !== activeMood
+
+    if (moodChanged && document.startViewTransition && !reduceMotion.matches) {
+        document.startViewTransition(refreshUI)
+    } else {
+        refreshUI()
+    }
+}
+
+function setView(view) {
+    // Phones show one view at a time; larger screens only use songs / collections.
+    document.body.dataset.view = view
+    document.querySelectorAll("#bottom-nav button, #browse-switch button").forEach(function (button) {
+        var target = button.dataset.viewTarget
+        var active = target === view || (button.closest("#browse-switch") && target === "songs" && view !== "collections")
+        button.classList.toggle("active", active)
+        button.setAttribute("aria-pressed", Boolean(active))
     })
-    runGsapAnimation(".mood-card, .recommend-card, .playlist-panel", {
-        from: { y: 12, opacity: 0.75 },
-        to: { y: 0, opacity: 1, duration: 0.45, stagger: 0.04, ease: "power3.out" },
-    })
+    if (window.innerWidth < 860) window.scrollTo(0, 0)
+    resizeCanvases()
 }
 
 function selectMood(mood, shouldAutoplay) {
     activeMood = mood
     recordMoodBehavior(mood)
     selectedsong = getRecommendedSongs(mood)[0].index
-    refreshUI()
     if (shouldAutoplay) playSelectedSong()
+    else revealUI()
+}
+
+function startAudio() {
+    setupAudioVisualizer()
+    if (audioContext.state === "suspended") audioContext.resume()
+    isPlaying = true
+    audio.play().catch(function (error) {
+        // Switching songs quickly aborts the old request; only real failures stop the player.
+        if (error.name === "AbortError") return
+        isPlaying = false
+        updateControls()
+    })
 }
 
 function playSelectedSong() {
-    setupAudioVisualizer()
-    isPlaying = true
-    refreshUI()
-    audio.play()
+    updateNowPlaying()
+    startAudio()
+    revealUI()
 }
 
 function updateDurationText(index) {
     var durationElement = document.querySelector(`[data-duration-index="${index}"]`)
-    if (durationElement && arr[index].duration) durationElement.textContent = arr[index].duration
+    if (durationElement) durationElement.textContent = arr[index].duration
     if (index === selectedsong) totalTime.textContent = arr[index].duration
 }
 
@@ -516,38 +600,42 @@ function cssVar(name) {
 }
 
 function drawVisualizer() {
-    // Runs continuously; when paused it shows ambient motion, when playing it follows audio.
+    // Bars stand around the disc: soft ambient motion when paused, real audio when playing.
     requestAnimationFrame(drawVisualizer)
-    var width = visualizer.width
-    var height = visualizer.height
-    visualizerCtx.clearRect(0, 0, width, height)
+    var size = visualizer.width
+    if (!size) return
 
-    if (analyser && isPlaying) {
-        analyser.getByteFrequencyData(frequencyData)
-    }
+    visualizerCtx.clearRect(0, 0, size, size)
+    if (analyser && isPlaying) analyser.getByteFrequencyData(frequencyData)
 
-    var bars = frequencyData || new Uint8Array(48)
-    var barWidth = width / bars.length
-    var accent = cssVar("--accent")
-    var accentTwo = cssVar("--accent-2")
+    var bars = 72
+    var inner = size * 0.36
+    var room = size * 0.12
+    var time = reduceMotion.matches ? 0 : Date.now() / 700
 
-    for (var i = 0; i < bars.length; i++) {
-        var value = isPlaying ? bars[i] : 28 + Math.sin(Date.now() / 500 + i) * 14
-        var barHeight = Math.max(8, (value / 255) * height * 0.78)
-        var x = i * barWidth
-        var y = height - barHeight
-        var gradient = visualizerCtx.createLinearGradient(0, y, 0, height)
+    visualizerCtx.lineCap = "round"
+    visualizerCtx.lineWidth = size * 0.011
 
-        gradient.addColorStop(0, accentTwo)
-        gradient.addColorStop(1, accent)
-        visualizerCtx.fillStyle = gradient
-        visualizerCtx.fillRect(x + 2, y, Math.max(2, barWidth - 4), barHeight)
+    for (var i = 0; i < bars; i++) {
+        // Mirror left and right so the ring closes without a seam.
+        var step = i < bars / 2 ? i : bars - 1 - i
+        var level = analyser && isPlaying
+            ? frequencyData[step + 1] / 255
+            : 0.14 + Math.sin(time + step * 0.5) * 0.08
+        var angle = ((i + 0.5) / bars) * Math.PI * 2 - Math.PI / 2
+        var outer = inner + size * 0.008 + room * level
+
+        visualizerCtx.strokeStyle = level > 0.55 ? moodColors.light : moodColors.accent
+        visualizerCtx.beginPath()
+        visualizerCtx.moveTo(size / 2 + Math.cos(angle) * inner, size / 2 + Math.sin(angle) * inner)
+        visualizerCtx.lineTo(size / 2 + Math.cos(angle) * outer, size / 2 + Math.sin(angle) * outer)
+        visualizerCtx.stroke()
     }
 }
 
 function buildParticles() {
     // Particle density and speed change with the active emotional theme.
-    var moodIntensity = activeMood === "gym" ? 95 : 62
+    var moodIntensity = activeMood === "gym" ? 60 : 36
     particles = Array.from({ length: moodIntensity }, function () {
         return {
             x: Math.random() * particleCanvas.width,
@@ -560,11 +648,11 @@ function buildParticles() {
 }
 
 function drawParticles() {
-    requestAnimationFrame(drawParticles)
+    if (!reduceMotion.matches) requestAnimationFrame(drawParticles)
     var width = particleCanvas.width
     var height = particleCanvas.height
     particleCtx.clearRect(0, 0, width, height)
-    particleCtx.fillStyle = cssVar("--accent")
+    particleCtx.fillStyle = moodColors.light
 
     particles.forEach(function (particle) {
         particle.x += particle.vx
@@ -584,7 +672,8 @@ function drawParticles() {
 }
 
 // Initial app boot: select the first song, render UI, load durations, start visuals.
-resizeCanvases()
+renderMoodPicker()
+setView("mood")
 selectedsong = 0
 activeMood = arr[selectedsong].moods[0]
 updateVolume(savedVolume)
@@ -593,12 +682,21 @@ loadSongDurations()
 drawVisualizer()
 drawParticles()
 
-if (window.gsap) {
-    window.gsap.from(".topbar", { y: -20, opacity: 0, duration: 0.7, ease: "power3.out" })
-    window.gsap.from(".hero-player", { y: 28, opacity: 0, duration: 0.8, ease: "power3.out", delay: 0.1 })
-    window.gsap.from(".ai-panel", { y: 28, opacity: 0, duration: 0.8, ease: "power3.out", delay: 0.2 })
-    window.gsap.from(".floating-controls, .mini-player", { y: 40, opacity: 0, duration: 0.7, ease: "power3.out", delay: 0.35 })
+if (window.gsap && !reduceMotion.matches) {
+    window.gsap.from(".topbar", { y: -30, opacity: 0, duration: 0.6, ease: "power3.out" })
+    window.gsap.from(".mood-hero", { y: 24, opacity: 0, duration: 0.6, ease: "power3.out", delay: 0.08 })
+    window.gsap.from(".player, .browse, .for-you", { y: 36, opacity: 0, duration: 0.7, ease: "power3.out", stagger: 0.07, delay: 0.16, clearProps: "transform,opacity" })
 }
+
+// Remember where the last tap was, so the mood change can open from there.
+document.addEventListener("click", function (event) {
+    var box = event.target.getBoundingClientRect ? event.target.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 }
+    document.documentElement.style.setProperty("--x", `${event.clientX || box.left + box.width / 2}px`)
+    document.documentElement.style.setProperty("--y", `${event.clientY || box.top + box.height / 2}px`)
+
+    var viewButton = event.target.closest("[data-view-target]")
+    if (viewButton) setView(viewButton.dataset.viewTarget)
+}, true)
 
 // User interactions: mood input, categories, song cards, controls, voice, gestures, keys.
 moodForm.addEventListener("submit", function (event) {
@@ -620,67 +718,54 @@ categoryTabs.addEventListener("click", function (event) {
     renderCategoryTabs()
     renderCategoryCards()
     renderSongs()
+    allsong.scrollTop = 0
+    categoryTabs.querySelector(".active").focus({ preventScroll: true })
 })
 
 categoryCards.addEventListener("click", function (event) {
-    var favoriteButton = event.target.closest("[data-favorite-index]")
+    var card = event.target.closest(".collection-card")
+    if (!card) return
 
-    if (favoriteButton) {
-        event.preventDefault()
-        event.stopPropagation()
-        toggleFavorite(Number(favoriteButton.dataset.favoriteIndex))
-        return
-    }
-
-    var songButton = event.target.closest(".collection-song")
-
-    if (songButton) {
-        selectedsong = Number(songButton.dataset.index)
-        activeCategory = arr[selectedsong].category
-        activeMood = categoryMeta[activeCategory].mood
-        recordMoodBehavior(activeMood)
-        playSelectedSong()
-        return
-    }
-
-    var head = event.target.closest(".collection-head")
-    if (!head) return
-
-    activeCategory = head.dataset.category
+    activeCategory = card.dataset.category
     activeMood = categoryMeta[activeCategory].mood
-    refreshUI()
+    setView("songs")
+    revealUI()
+    allsong.scrollTop = 0
 })
 
-recommendations.addEventListener("click", function (event) {
-    var favoriteButton = event.target.closest("[data-favorite-index]")
+function handleSongList(list, onSelect) {
+    list.addEventListener("click", function (event) {
+        var heart = event.target.closest("[data-favorite-index]")
+        if (heart) {
+            toggleFavorite(Number(heart.dataset.favoriteIndex), list)
+            return
+        }
 
-    if (favoriteButton) {
-        event.stopPropagation()
-        toggleFavorite(Number(favoriteButton.dataset.favoriteIndex))
-        return
-    }
+        var row = event.target.closest(".song-main")
+        if (!row) return
 
-    var item = event.target.closest(".rec-item")
-    if (!item) return
-    selectedsong = Number(item.dataset.index)
-    playSelectedSong()
-})
+        selectedsong = Number(row.dataset.index)
+        if (onSelect) onSelect()
+        playSelectedSong()
+    })
+}
 
-allsong.addEventListener("click", function (event) {
-    var favoriteButton = event.target.closest("[data-favorite-index]")
-
-    if (favoriteButton) {
-        event.stopPropagation()
-        toggleFavorite(Number(favoriteButton.dataset.favoriteIndex))
-        return
-    }
-
-    var songCard = event.target.closest(".songcard")
-    if (!songCard) return
-    selectedsong = Number(songCard.dataset.index)
+handleSongList(recommendations)
+handleSongList(allsong, function () {
     activeMood = arr[selectedsong].moods[0]
     recordMoodBehavior(activeMood)
-    playSelectedSong()
+})
+
+playerFavorite.addEventListener("click", function () {
+    toggleFavorite(selectedsong)
+})
+
+miniPlay.addEventListener("click", function () {
+    play.click()
+})
+
+document.querySelector("#mini-next").addEventListener("click", function () {
+    forward.click()
 })
 
 songSearch.addEventListener("input", function () {
@@ -689,16 +774,13 @@ songSearch.addEventListener("input", function () {
 })
 
 play.addEventListener("click", function () {
-    setupAudioVisualizer()
-    if (!isPlaying) {
-        isPlaying = true
-        updateControls()
-        audio.play()
-    } else {
+    if (isPlaying) {
         isPlaying = false
-        updateControls()
         audio.pause()
+    } else {
+        startAudio()
     }
+    updateControls()
 })
 
 forward.addEventListener("click", function () {
@@ -772,11 +854,13 @@ window.addEventListener("resize", function () {
     buildParticles()
 })
 
-document.querySelector(".hero-player").addEventListener("pointerdown", function (event) {
+// Swipe the disc to change songs. Limited to the disc so the sliders can be dragged safely.
+document.querySelector(".disc-stage").addEventListener("pointerdown", function (event) {
     gestureStartX = event.clientX
+    this.setPointerCapture(event.pointerId)
 })
 
-document.querySelector(".hero-player").addEventListener("pointerup", function (event) {
+document.querySelector(".disc-stage").addEventListener("pointerup", function (event) {
     var distance = event.clientX - gestureStartX
 
     if (Math.abs(distance) < 60) return
@@ -789,7 +873,8 @@ window.addEventListener("keydown", function (event) {
     var target = event.target
     if (target.closest("input, textarea, select, [contenteditable='true']")) return
 
-    if (event.code === "Space") {
+    // Space on a focused button should press that button
+    if (event.code === "Space" && !target.closest("button")) {
         event.preventDefault()
         play.click()
     }
